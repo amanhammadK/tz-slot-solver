@@ -1,0 +1,12 @@
+[project]
+name = "calendar-negotiator"
+version = "0.1.0"
+description = "AI Agent that negotiates meeting times via email"
+dependencies = [
+    "langchain>=0.0.300",
+    "openai>=1.0.0",
+    "google-api-python-client>=2.0.0"
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
