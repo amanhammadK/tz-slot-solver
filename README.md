@@ -1,59 +1,99 @@
 # Calendar Negotiator
 
-**LLM-powered calendar negotiation MCP server** — AI-driven meeting scheduling that analyzes participant availability, time zone differences, preferences, and urgency to suggest optimal meeting times. Includes a fast utility for finding overlapping slots without LLM calls.
+<p align="center">
+  <img src="https://img.shields.io/badge/version-2.0.0-blue.svg" alt="Version">
+  <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License">
+  <img src="https://img.shields.io/badge/node-20.x-brightgreen.svg" alt="Node.js">
+  <img src="https://img.shields.io/badge/MCP-Server-orange.svg" alt="MCP">
+  <img src="https://img.shields.io/badge/LLM-OpenAI-purple.svg" alt="LLM">
+</p>
 
-Sellable as a standalone MCP agent or integrated into scheduling/productivity workflows on [nxm.io](https://nxm.io). Supports OpenAI and any LLM backend via LiteLLM proxy.
+<p align="center">
+  <b>AI-Powered Meeting Scheduling and Calendar Negotiation</b><br>
+  <i>Analyzes participant availability, time zones, preferences, and urgency to find the optimal meeting slot — with reasoning.</i>
+</p>
 
 ---
 
 ## What It Does
 
+Calendar Negotiator is an MCP server that finds optimal meeting times by analyzing overlapping availability across multiple participants. It considers time zone differences, preferred days and times of day, meeting urgency, and fairness — then recommends the best slot with alternatives and reasoning.
+
+Includes a fast utility for finding overlapping time slots between two participants without any LLM call.
+
+### Core Capabilities
+
 | Capability | Description |
 |-----------|-------------|
-| Smart Scheduling | LLM analyzes participant availability, preferences, time zones, and urgency to suggest the best meeting time |
-| Overlap Detection | Fast utility to find overlapping time slots between participants (no LLM cost) |
+| Smart Scheduling | LLM analyzes availability, preferences, and constraints to recommend the best meeting time |
+| Overlap Detection | Fast pure-function utility to find overlapping slots (no LLM cost) |
 | Multi-Participant | Supports 2-50 participants per meeting |
-| Preference-Aware | Considers preferred days of week, time of day (morning/afternoon/evening), and meeting urgency |
-| Alternatives | Returns multiple alternative time suggestions sorted by quality |
+| Preference-Aware | Considers preferred days, time of day, and meeting urgency |
+| Time Zone Handling | Normalizes availability across time zones using ISO 8601 |
+| Alternatives | Returns multiple alternative time suggestions |
 | Reasoning | Explains why a particular time was chosen, including trade-off notes |
 | Batch Scheduling | Schedule multiple meetings in a single call |
-| LiteLLM Compatible | Use any LLM backend via LiteLLM proxy |
 
 ---
 
 ## Architecture
 
 ```
-User/MCP Client
-      |
-      v
-   MCP Server (stdio)
-      |
-      v
-   Handler (handleToolCall) ── Zod validation
-      |
-      +── suggest_meeting_time ── findOverlappingSlots() ── LLM analysis
-      |                                                   └─ recommendedTime
-      |                                                   └─ alternatives
-      |                                                   └─ reasoning
-      |
-      +── find_overlapping_slots ── pure function, no LLM call
-      |
-      +── batch_schedule ── loop over meetings
+┌──────────────────────────────────────────────────┐
+│              MCP Client / Host                    │
+└─────────────────────┬────────────────────────────┘
+                      │ MCP Protocol
+┌─────────────────────▼────────────────────────────┐
+│           Calendar Negotiator Server              │
+│                                                   │
+│  ┌───────────────────┐  ┌────────────────────┐   │
+│  │  suggest_meeting  │  │  find_overlapping  │   │
+│  │  _time            │  │  _slots (no LLM)   │   │
+│  └────────┬──────────┘  └────────┬───────────┘   │
+│           │                      │               │
+│  ┌────────▼──────────────────────▼──────────┐    │
+│  │  Overlap Calculator (interval arithmetic) │    │
+│  └────────┬─────────────────────────────────┘    │
+│           │                                      │
+│  ┌────────▼─────────────────────────────────┐    │
+│  │  LLM Analysis (preferences, trade-offs)  │    │
+│  └────────┬─────────────────────────────────┘    │
+│           │                                      │
+│  ┌────────▼─────────────────────────────────┐    │
+│  │  Recommendation + Alternatives + Reasoning│    │
+│  └──────────────────────────────────────────┘    │
+└──────────────────────────────────────────────────┘
 ```
-
-Scheduling logic flow:
-1. Parse all ISO 8601 availability slots
-2. Find overlapping windows using interval arithmetic
-3. Build context with participant names, formatted times, preferences
-4. LLM analyzes context and recommends optimal time
-5. Return recommendation with reasoning and alternatives
 
 ---
 
-## Tools
+## Quick Start
 
-### 1. `suggest_meeting_time`
+### Prerequisites
+
+- Node.js 18+
+- An OpenAI API key (or LiteLLM proxy URL)
+
+### Installation
+
+```bash
+git clone https://github.com/your-org/calendar-negotiator.git
+cd calendar-negotiator
+npm install
+cp .env.example .env
+```
+
+### Run the Server
+
+```bash
+node index.js
+```
+
+---
+
+## MCP Tools
+
+### `suggest_meeting_time`
 
 Suggest optimal meeting times given participant availability.
 
@@ -61,19 +101,20 @@ Suggest optimal meeting times given participant availability.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `participantAvailabilities` | array | yes | Array of participants with their available ISO 8601 time slots (min 2) |
-| `title` | string | no | Meeting title or agenda |
-| `durationMinutes` | number | no | Meeting duration (default: 30, max: 480) |
-| `preferredDays` | string[] | no | Preferred days of week (e.g. `["Monday", "Wednesday"]`) |
-| `preferredTimeOfDay` | enum | no | `morning`, `afternoon`, or `evening` |
-| `meetingUrgency` | enum | no | `low`, `medium` (default), or `high` |
-| `timeZone` | string | no | Primary time zone for the meeting |
+| `participantAvailabilities` | array | Yes | Array of participants with ISO 8601 time slots (min 2) |
+| `title` | string | No | Meeting title or agenda |
+| `durationMinutes` | number | No | Duration in minutes (default: 30, max: 480) |
+| `preferredDays` | string[] | No | Preferred days of week |
+| `preferredTimeOfDay` | enum | No | `morning`, `afternoon`, or `evening` |
+| `meetingUrgency` | enum | No | `low`, `medium` (default), or `high` |
+| `timeZone` | string | No | Primary time zone |
 
 Each participant object:
+
 ```json
 {
   "name": "Alice",
-  "slots": ["2026-07-15T10:00:00Z", "2026-07-15T14:00:00Z", "2026-07-15T15:00:00Z"]
+  "slots": ["2026-08-15T10:00:00Z", "2026-08-15T14:00:00Z", "2026-08-15T15:00:00Z"]
 }
 ```
 
@@ -85,64 +126,52 @@ Each participant object:
   "durationMinutes": 30,
   "participants": ["Alice", "Bob", "Charlie"],
   "commonSlotsFound": 5,
-  "commonSlots": ["2026-07-15T14:00:00Z", "2026-07-15T15:00:00Z"],
-  "recommendedTime": "2026-07-15T14:00:00Z",
-  "alternatives": ["2026-07-15T15:00:00Z", "2026-07-16T10:00:00Z"],
-  "reasoning": "All three participants are available at 2 PM. Alice and Bob prefer afternoons. This is the earliest mutually available slot with the highest participant coverage.",
-  "timeZoneSuggestions": ["All participants appear to be in UTC±0 timezone"],
+  "commonSlots": ["2026-08-15T14:00:00Z", "2026-08-15T15:00:00Z"],
+  "recommendedTime": "2026-08-15T14:00:00Z",
+  "alternatives": ["2026-08-15T15:00:00Z", "2026-08-16T10:00:00Z"],
+  "reasoning": "All three participants are available at 2 PM. This is the earliest mutually available slot with the highest participant coverage.",
+  "timeZoneSuggestions": ["All participants appear to be in UTC"],
   "confidence": 0.92,
-  "negotiationNotes": "No trade-offs needed — all participants available at this time.",
-  "analyzedAt": "2026-07-15T10:30:00Z"
+  "negotiationNotes": "No trade-offs needed.",
+  "analyzedAt": "2026-08-15T10:30:00Z"
 }
 ```
 
-### 2. `find_overlapping_slots`
+### `find_overlapping_slots`
 
-Fast utility to find overlapping time slots between two participants. No LLM call — instant response.
+Fast utility to find overlapping time slots between two participants. No LLM call.
 
 **Input:**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `avail1` | string[] | yes | First participant's ISO 8601 slots |
-| `avail2` | string[] | yes | Second participant's ISO 8601 slots |
-| `durationMinutes` | number | no | Required meeting duration (default: 30) |
+| `avail1` | string[] | Yes | First participant's ISO 8601 slots |
+| `avail2` | string[] | Yes | Second participant's ISO 8601 slots |
+| `durationMinutes` | number | No | Required duration (default: 30) |
 
 **Output:**
 
 ```json
 {
-  "avail1": ["2026-07-15T10:00:00Z", "2026-07-15T11:00:00Z"],
-  "avail2": ["2026-07-15T11:00:00Z", "2026-07-15T12:00:00Z"],
-  "durationMinutes": 30,
-  "overlappingSlots": ["2026-07-15T11:00:00Z"],
+  "overlappingSlots": ["2026-08-15T11:00:00Z"],
   "overlappingCount": 1
 }
 ```
 
-### 3. `batch_schedule`
+### `batch_schedule`
 
-Schedule multiple meetings in one call.
+Schedule multiple meetings in one call. Each entry has its own participants, duration, and preferences.
 
 ---
 
-## Installation
+## How It Works
 
-### Prerequisites
-
-- Node.js 18+
-- An OpenAI API key (or LiteLLM proxy URL)
-
-### Setup
-
-```bash
-git clone https://github.com/amanhammadK/calendar-negotiator.git
-cd calendar-negotiator
-npm install
-cp .env.example .env
-# Edit .env and add your OPENAI_API_KEY
-npm start
-```
+1. **Parse** all ISO 8601 availability slots for each participant
+2. **Find overlaps** using interval arithmetic (max of starts, min of ends)
+3. **Iterate** across participants to find mutually available windows
+4. **Build context** with participant names, formatted times, and constraints
+5. **LLM analyzes** the context and recommends the optimal slot
+6. **Return** recommendation with alternatives and reasoning
 
 ---
 
@@ -150,26 +179,29 @@ npm start
 
 | Env Variable | Required | Default | Description |
 |-------------|----------|---------|-------------|
-| `OPENAI_API_KEY` | Yes* | — | OpenAI API key |
-| `LITELLM_BASE_URL` | No | — | LiteLLM proxy URL |
-| `LITELLM_API_KEY` | No* | — | LiteLLM API key |
+| `OPENAI_API_KEY` | Yes* | -- | OpenAI API key |
+| `LITELLM_BASE_URL` | No | -- | LiteLLM proxy URL |
+| `LITELLM_API_KEY` | No* | -- | LiteLLM API key |
 | `LLM_MODEL` | No | `gpt-4o-mini` | Model name |
 
 ---
 
-## Use Cases
+## Testing
 
-- **Remote teams** — Schedule across time zones without back-and-forth
-- **Recruiting** — Coordinate interview slots with multiple interviewers
-- **Consulting** — Find availability across client and internal teams
-- **Event planning** — Schedule meetings with external participants
-- **Productivity tools** — Add AI scheduling to calendar apps
+```bash
+npm test
+```
 
 ---
 
-## Pricing
+## Development
 
-Suggested marketplace price: **$45 - $100** (one-time or subscription via nxm.io)
+| Command | Description |
+|---------|-------------|
+| `npm start` | Start the MCP server |
+| `npm test` | Run test suite |
+| `npm run lint` | Lint with ESLint |
+| `npm run format` | Format with Prettier |
 
 ---
 
