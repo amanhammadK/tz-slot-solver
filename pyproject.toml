@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tz-slot-solver"
+version = "0.1.0"
+description = "Multi-timezone availability intersection and fairness-weighted meeting slot solver CLI using IANA zoneinfo and ICS busy blocks"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Aman Hammad", email = "amanhammadk@gmail.com"},
+]
+keywords = ["timezone", "scheduling", "ics", "cli", "remote-work", "zoneinfo"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Scheduling",
+    "Topic :: Utilities",
+]
+dependencies = []
+
+[project.optional-dependencies]
+tz = ["tzdata>=2024.1"]
+dev = ["pytest>=8.0", "ruff>=0.6.0"]
+
+[project.urls]
+Homepage = "https://github.com/amanhammadK/tz-slot-solver"
+Repository = "https://github.com/amanhammadK/tz-slot-solver"
+Issues = "https://github.com/amanhammadK/tz-slot-solver/issues"
+
+[project.scripts]
+tz-slot-solver = "tz_slot_solver.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
